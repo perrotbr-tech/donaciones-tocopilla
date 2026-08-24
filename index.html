@@ -199,6 +199,7 @@ function load(){
 }
 function save(){ try { localStorage.setItem(K, JSON.stringify(S)); } catch(e){} render(); }
 function clp(n){ return "$" + (n||0).toLocaleString("es-CL"); }
+function esc(t){ const d=document.createElement("div"); d.textContent=t||""; return d.innerHTML; }
 function fecha(){ const d = new Date(); return d.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}); }
 function toast(t){ const e=document.getElementById("toast"); e.textContent=t; e.classList.add("show"); setTimeout(()=>e.classList.remove("show"),1400); }
 
@@ -230,7 +231,7 @@ function mas(i,v){
 
 // Dinero
 function aporte(){
-  const m = +document.getElementById("ap-monto").value;
+  const m = Math.round(+document.getElementById("ap-monto").value);
   const d = document.getElementById("ap-donante").value.trim();
   if (!m || m<=0) { toast("Ingresa el monto"); return; }
   S.movs.unshift({ t:"in", f:fecha(), d:(d||"Aporte")+" — aporte en dinero", m:m });
@@ -238,7 +239,7 @@ function aporte(){
   save(); toast("Aporte registrado ✓");
 }
 function gasto(){
-  const m = +document.getElementById("ga-monto").value;
+  const m = Math.round(+document.getElementById("ga-monto").value);
   const d = document.getElementById("ga-detalle").value.trim();
   if (!m || m<=0) { toast("Ingresa el monto"); return; }
   const file = document.getElementById("ga-boleta").files[0];
@@ -307,7 +308,7 @@ function render(){
 
   document.getElementById("mov-lista").innerHTML = S.movs.length ? S.movs.map((m,idx)=>`
     <div class="mov">
-      <div class="d">${m.d}<small>${m.f}</small></div>
+      <div class="d">${esc(m.d)}<small>${esc(m.f)}</small></div>
       ${m.b?`<img class="mini" src="${m.b}" onclick="verBoleta(${idx})">`:""}
       <div class="v ${m.t}">${m.t==="in"?"+"+clp(m.m):m.t==="out"?"−"+clp(m.m):"especie"}</div>
       <button class="x" onclick="borrar(${idx})">✕</button>
@@ -331,9 +332,9 @@ function informe(){
   const tItems = S.items.reduce((a,i)=>a+i.rec,0);
   const hoy = new Date().toLocaleDateString("es-CL",{day:"numeric",month:"long",year:"numeric"});
   const filas = S.items.map(it=>`<tr><td>${it.n}</td><td class="c">${it.meta}</td><td class="c">${it.rec}</td><td class="c">${it.rec>=it.meta?"✅":Math.max(0,it.meta-it.rec)}</td></tr>`).join("");
-  const aportes = S.movs.filter(m=>m.t==="in").map(m=>`<tr><td>${m.f}</td><td>${m.d.replace(" — aporte en dinero","")}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin aportes en dinero registrados</td></tr>`;
-  const boletas = S.movs.filter(m=>m.t==="out" && m.b).map(m=>`<figure><img src="${m.b}"><figcaption>${m.d} · ${clp(m.m)}<br><small>${m.f}</small></figcaption></figure>`).reverse().join("");
-  const gastos = S.movs.filter(m=>m.t==="out").map(m=>`<tr><td>${m.f}</td><td>${m.d}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin gastos registrados</td></tr>`;
+  const aportes = S.movs.filter(m=>m.t==="in").map(m=>`<tr><td>${m.f}</td><td>${esc(m.d.replace(" — aporte en dinero",""))}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin aportes en dinero registrados</td></tr>`;
+  const boletas = S.movs.filter(m=>m.t==="out" && m.b).map(m=>`<figure><img src="${m.b}"><figcaption>${esc(m.d)} · ${clp(m.m)}<br><small>${m.f}</small></figcaption></figure>`).reverse().join("");
+  const gastos = S.movs.filter(m=>m.t==="out").map(m=>`<tr><td>${m.f}</td><td>${esc(m.d)}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin gastos registrados</td></tr>`;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rendición de cuentas — Tocopilla</title><style>
   *{margin:0;padding:0;box-sizing:border-box}
