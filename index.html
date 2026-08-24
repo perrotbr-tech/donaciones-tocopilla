@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Donaciones — Tocopilla</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    background: linear-gradient(160deg, #0d1b33 0%, #122442 55%, #1a2f52 100%);
+    min-height: 100vh; color: #fff; padding: 18px 14px 90px;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 19px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+  h1 span { color: #f5a623; }
+  .sub { text-align: center; font-size: 11px; color: #9fb2cf; letter-spacing: 2px; text-transform: uppercase; margin: 4px 0 16px; }
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tab {
+    flex: 1; text-align: center; padding: 10px 4px; border-radius: 10px;
+    font-size: 12.5px; font-weight: 900; color: #9fb2cf; background: rgba(255,255,255,0.06);
+    border: 1.5px solid transparent; cursor: pointer;
+  }
+  .tab.on { color: #0d1b33; background: #f5a623; }
+  .page { display: none; } .page.on { display: block; }
+  /* Cards resumen */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .card {
+    border: 1.5px solid rgba(245,166,35,0.4); border-radius: 12px;
+    padding: 12px; background: rgba(245,166,35,0.06); text-align: center;
+  }
+  .card .n { font-size: 22px; font-weight: 900; color: #f5a623; }
+  .card .t { font-size: 10.5px; color: #c9d6ea; margin-top: 2px; line-height: 1.3; }
+  .card.money .n { font-size: 19px; }
+  /* Item list */
+  .item {
+    background: rgba(255,255,255,0.05); border-radius: 12px; padding: 12px; margin-bottom: 10px;
+  }
+  .item .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .item .name { font-size: 14px; font-weight: bold; }
+  .item .nums { font-size: 12.5px; color: #ffd97a; font-weight: 900; white-space: nowrap; }
+  .bar { height: 8px; background: rgba(255,255,255,0.12); border-radius: 99px; margin: 8px 0; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #f5a623; border-radius: 99px; transition: width .3s; }
+  .bar i.full { background: #35c46f; }
+  .item .row2 { display: flex; justify-content: space-between; align-items: center; }
+  .item .falta { font-size: 11.5px; color: #9fb2cf; }
+  .item .falta b { color: #fff; }
+  .btns { display: flex; gap: 6px; }
+  .b {
+    border: none; border-radius: 9px; font-weight: 900; font-size: 15px; cursor: pointer;
+    width: 38px; height: 34px; color: #0d1b33; background: #f5a623;
+  }
+  .b.minus { background: rgba(255,255,255,0.15); color: #fff; }
+  .b.add { width: auto; padding: 0 12px; font-size: 12px; }
+  /* Forms */
+  .form {
+    background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; margin-bottom: 14px;
+  }
+  .form h3 { font-size: 12.5px; font-weight: 900; text-transform: uppercase; color: #f5a623; letter-spacing: 1px; margin-bottom: 10px; }
+  .form input, .form select {
+    width: 100%; padding: 11px 12px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,0.2);
+    background: rgba(13,27,51,0.6); color: #fff; font-size: 15px; margin-bottom: 8px;
+  }
+  .form input::placeholder { color: #7f92b3; }
+  .go {
+    width: 100%; padding: 12px; border: none; border-radius: 99px;
+    background: #f5a623; color: #0d1b33; font-weight: 900; font-size: 14.5px; cursor: pointer;
+  }
+  .go.red { background: rgba(255,255,255,0.15); color: #fff; }
+  /* Movimientos */
+  .mov {
+    display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px;
+    border-bottom: 1px dashed rgba(255,255,255,0.18); font-size: 12.5px;
+  }
+  .mov .d { color: #dbe5f5; line-height: 1.4; }
+  .mov .d small { color: #7f92b3; display: block; font-size: 10.5px; }
+  .mov .v { font-weight: 900; white-space: nowrap; }
+  .mov .v.in { color: #35c46f; } .mov .v.esp { color: #f5a623; } .mov .v.out { color: #ff7b7b; }
+  .mov .x { background: none; border: none; color: #7f92b3; font-size: 15px; cursor: pointer; padding: 0 4px; }
+  .tools { display: flex; gap: 8px; margin-top: 14px; }
+  .tools button {
+    flex: 1; padding: 11px; border-radius: 99px; border: 1.5px solid #f5a623;
+    background: none; color: #f5a623; font-weight: 900; font-size: 12px; cursor: pointer;
+  }
+  .empty { text-align: center; color: #7f92b3; font-size: 12.5px; padding: 18px 0; }
+  .foto-btn {
+    display: block; text-align: center; padding: 10px; border-radius: 9px;
+    border: 1.5px dashed rgba(245,166,35,0.55); color: #ffd97a; font-size: 13px;
+    margin-bottom: 8px; cursor: pointer;
+  }
+  .mov img.mini { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1.5px solid rgba(245,166,35,0.5); }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+    background: #35c46f; color: #05240f; font-weight: 900; font-size: 13px;
+    padding: 10px 20px; border-radius: 99px; transition: transform .25s; z-index: 9;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Control de Donaciones <span>Tocopilla</span></h1>
+  <div class="sub">Recolección solidaria · uso interno</div>
+
+  <div class="tabs">
+    <div class="tab on" data-p="resumen">Resumen</div>
+    <div class="tab" data-p="inventario">Inventario</div>
+    <div class="tab" data-p="dinero">Dinero</div>
+    <div class="tab" data-p="movs">Registro</div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div class="page on" id="p-resumen">
+    <div class="cards">
+      <div class="card"><div class="n" id="r-avance">0%</div><div class="t">avance global del inventario</div></div>
+      <div class="card"><div class="n" id="r-items">0</div><div class="t">artículos recibidos</div></div>
+      <div class="card money"><div class="n" id="r-recaudado">$0</div><div class="t">dinero recaudado</div></div>
+      <div class="card money"><div class="n" id="r-saldo">$0</div><div class="t">saldo disponible</div></div>
+    </div>
+    <div id="r-lista"></div>
+    <div class="tools">
+      <button onclick="copiarResumen()">📋 Copiar resumen</button>
+      <button onclick="informe()">📄 Informe</button>
+      <button onclick="respaldar()">💾 Respaldo</button>
+      <button onclick="document.getElementById('imp').click()">📥 Importar</button>
+      <input type="file" id="imp" accept=".json" style="display:none" onchange="importar(this)">
+    </div>
+  </div>
+
+  <!-- INVENTARIO -->
+  <div class="page" id="p-inventario">
+    <div class="form">
+      <h3>Registrar llegada</h3>
+      <select id="in-item"></select>
+      <input type="number" id="in-cant" placeholder="Cantidad" inputmode="numeric">
+      <input type="text" id="in-donante" placeholder="Donante (opcional)">
+      <button class="go" onclick="ingresar()">Registrar ingreso</button>
+    </div>
+    <div id="inv-lista"></div>
+  </div>
+
+  <!-- DINERO -->
+  <div class="page" id="p-dinero">
+    <div class="cards">
+      <div class="card money"><div class="n" id="d-rec">$0</div><div class="t">recaudado</div></div>
+      <div class="card money"><div class="n" id="d-gas">$0</div><div class="t">gastado en compras</div></div>
+    </div>
+    <div class="form">
+      <h3>Aporte en dinero</h3>
+      <input type="number" id="ap-monto" placeholder="Monto CLP" inputmode="numeric">
+      <input type="text" id="ap-donante" placeholder="Donante (opcional)">
+      <button class="go" onclick="aporte()">Registrar aporte</button>
+    </div>
+    <div class="form">
+      <h3>Compra / gasto</h3>
+      <input type="number" id="ga-monto" placeholder="Monto CLP" inputmode="numeric">
+      <input type="text" id="ga-detalle" placeholder="Detalle (ej. 10 packs de agua)">
+      <label class="foto-btn" for="ga-boleta">🧾 <span id="ga-boleta-txt">Adjuntar boleta (foto)</span></label>
+      <input type="file" id="ga-boleta" accept="image/*" style="display:none" onchange="document.getElementById('ga-boleta-txt').textContent=this.files[0]?('✓ '+this.files[0].name.slice(0,24)):'Adjuntar boleta (foto)'">
+      <button class="go red" onclick="gasto()">Registrar gasto</button>
+    </div>
+  </div>
+
+  <!-- MOVIMIENTOS -->
+  <div class="page" id="p-movs">
+    <div id="mov-lista"></div>
+  </div>
+</div>
+<div class="toast" id="toast">Guardado ✓</div>
+
+<script>
+const METAS = [
+  ["Agua 500 ml (botellas)", 480],
+  ["Arroz (bolsas 1 kg)", 50],
+  ["Fideos (paquetes)", 50],
+  ["Azúcar (bolsas 1 kg)", 20],
+  ["Atún (tarros)", 50],
+  ["Jurel (tarros)", 40],
+  ["Aceite (botellas 1 L)", 20],
+  ["Leche en polvo (kg)", 15],
+  ["Leche caja 200 ml", 60],
+  ["Barras de cereal", 100],
+  ["Néctar caja 200 ml", 100],
+  ["Higiene personal (cajas)", 6],
+  ["Pañales niño (paquetes)", 10],
+  ["Pañales adulto (paquetes)", 10],
+  ["Toallas higiénicas (paq.)", 30],
+  ["Limpieza y protección (cajas)", 4],
+  ["Mascarillas KN95 (cajas)", 5],
+  ["Bolsas basura industrial (rollos)", 20],
+  ["Palas y escobillones", 3]
+];
+const K = "tocopilla-donaciones-v1";
+let S = load();
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(K)); if (s && s.items) return s; } catch(e){}
+  return { items: METAS.map(m => ({ n: m[0], meta: m[1], rec: 0 })), movs: [] };
+}
+function save(){ try { localStorage.setItem(K, JSON.stringify(S)); } catch(e){} render(); }
+function clp(n){ return "$" + (n||0).toLocaleString("es-CL"); }
+function fecha(){ const d = new Date(); return d.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}); }
+function toast(t){ const e=document.getElementById("toast"); e.textContent=t; e.classList.add("show"); setTimeout(()=>e.classList.remove("show"),1400); }
+
+// Tabs
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));
+  t.classList.add("on");
+  document.getElementById("p-"+t.dataset.p).classList.add("on");
+});
+
+// Ingresos en especie
+function ingresar(){
+  const i = +document.getElementById("in-item").value;
+  const c = +document.getElementById("in-cant").value;
+  const d = document.getElementById("in-donante").value.trim();
+  if (!c || c<=0) { toast("Ingresa la cantidad"); return; }
+  S.items[i].rec += c;
+  S.movs.unshift({ t:"esp", f:fecha(), d:(d?d+" · ":"")+c+" × "+S.items[i].n, item:i, c:c });
+  document.getElementById("in-cant").value=""; document.getElementById("in-donante").value="";
+  save(); toast("Ingreso registrado ✓");
+}
+function mas(i,v){
+  if (S.items[i].rec + v < 0) return;
+  S.items[i].rec += v;
+  S.movs.unshift({ t:"esp", f:fecha(), d:(v>0?"+":"")+v+" × "+S.items[i].n, item:i, c:v });
+  save();
+}
+
+// Dinero
+function aporte(){
+  const m = +document.getElementById("ap-monto").value;
+  const d = document.getElementById("ap-donante").value.trim();
+  if (!m || m<=0) { toast("Ingresa el monto"); return; }
+  S.movs.unshift({ t:"in", f:fecha(), d:(d||"Aporte")+" — aporte en dinero", m:m });
+  document.getElementById("ap-monto").value=""; document.getElementById("ap-donante").value="";
+  save(); toast("Aporte registrado ✓");
+}
+function gasto(){
+  const m = +document.getElementById("ga-monto").value;
+  const d = document.getElementById("ga-detalle").value.trim();
+  if (!m || m<=0) { toast("Ingresa el monto"); return; }
+  const file = document.getElementById("ga-boleta").files[0];
+  const fin = (b) => {
+    const mv = { t:"out", f:fecha(), d:(d||"Compra"), m:m };
+    if (b) mv.b = b;
+    S.movs.unshift(mv);
+    document.getElementById("ga-monto").value=""; document.getElementById("ga-detalle").value="";
+    document.getElementById("ga-boleta").value=""; document.getElementById("ga-boleta-txt").textContent="Adjuntar boleta (foto)";
+    try { save(); toast("Gasto registrado ✓"); }
+    catch(e){ if (b) { delete mv.b; save(); toast("Guardado sin foto (memoria llena)"); } }
+  };
+  if (!file) { fin(null); return; }
+  const img = new Image();
+  const rd = new FileReader();
+  rd.onload = () => { img.src = rd.result; };
+  img.onload = () => {
+    const max = 900, esc = Math.min(1, max/Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width*esc); c.height = Math.round(img.height*esc);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    fin(c.toDataURL("image/jpeg", 0.55));
+  };
+  img.onerror = () => fin(null);
+  rd.readAsDataURL(file);
+}
+function verBoleta(idx){
+  const b = S.movs[idx] && S.movs[idx].b; if (!b) return;
+  const v = window.open("", "_blank");
+  if (v) { v.document.write('<body style="margin:0;background:#0d1b33;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="'+b+'" style="max-width:100%;max-height:100vh"></body>'); v.document.close(); }
+}
+function borrar(idx){
+  const mv = S.movs[idx];
+  if (!confirm("¿Eliminar este registro?")) return;
+  if (mv.t==="esp" && typeof mv.item==="number") S.items[mv.item].rec = Math.max(0, S.items[mv.item].rec - mv.c);
+  S.movs.splice(idx,1); save();
+}
+
+// Render
+function render(){
+  const tRec = S.movs.filter(m=>m.t==="in").reduce((a,m)=>a+m.m,0);
+  const tGas = S.movs.filter(m=>m.t==="out").reduce((a,m)=>a+m.m,0);
+  const tItems = S.items.reduce((a,i)=>a+i.rec,0);
+  const avance = Math.round(S.items.reduce((a,i)=>a+Math.min(1,i.rec/i.meta),0)/S.items.length*100);
+  r("r-avance",avance+"%"); r("r-items",tItems.toLocaleString("es-CL"));
+  r("r-recaudado",clp(tRec)); r("r-saldo",clp(tRec-tGas));
+  r("d-rec",clp(tRec)); r("d-gas",clp(tGas));
+
+  const sel = document.getElementById("in-item");
+  sel.innerHTML = S.items.map((it,i)=>`<option value="${i}">${it.n}</option>`).join("");
+
+  const fila = (it,i,conBtns) => {
+    const p = Math.min(100, Math.round(it.rec/it.meta*100));
+    const falta = Math.max(0, it.meta-it.rec);
+    return `<div class="item">
+      <div class="row1"><div class="name">${it.n}</div><div class="nums">${it.rec} / ${it.meta}</div></div>
+      <div class="bar"><i class="${p>=100?'full':''}" style="width:${p}%"></i></div>
+      <div class="row2">
+        <div class="falta">${falta>0?`Faltan <b>${falta}</b>`:`✅ Meta cumplida${it.rec>it.meta?` (+${it.rec-it.meta})`:""}`}</div>
+        ${conBtns?`<div class="btns"><button class="b minus" onclick="mas(${i},-1)">−</button><button class="b" onclick="mas(${i},1)">+</button></div>`:""}
+      </div>
+    </div>`;
+  };
+  document.getElementById("inv-lista").innerHTML = S.items.map((it,i)=>fila(it,i,true)).join("");
+  document.getElementById("r-lista").innerHTML = S.items.filter(it=>it.meta-it.rec>0).sort((a,b)=>(b.meta-b.rec)/b.meta-(a.meta-a.rec)/a.meta).slice(0,6).map(it=>fila(it,-1,false)).join("") || `<div class="empty">🎉 Todas las metas cumplidas</div>`;
+
+  document.getElementById("mov-lista").innerHTML = S.movs.length ? S.movs.map((m,idx)=>`
+    <div class="mov">
+      <div class="d">${m.d}<small>${m.f}</small></div>
+      ${m.b?`<img class="mini" src="${m.b}" onclick="verBoleta(${idx})">`:""}
+      <div class="v ${m.t}">${m.t==="in"?"+"+clp(m.m):m.t==="out"?"−"+clp(m.m):"especie"}</div>
+      <button class="x" onclick="borrar(${idx})">✕</button>
+    </div>`).join("") : `<div class="empty">Aún no hay movimientos.<br>Registra ingresos en Inventario o Dinero.</div>`;
+}
+function r(id,v){ document.getElementById(id).textContent=v; }
+
+// Herramientas
+function copiarResumen(){
+  const tRec = S.movs.filter(m=>m.t==="in").reduce((a,m)=>a+m.m,0);
+  const tGas = S.movs.filter(m=>m.t==="out").reduce((a,m)=>a+m.m,0);
+  let t = "📦 RECOLECCIÓN TOCOPILLA — avance\n\n";
+  S.items.forEach(it=>{ t += `${it.rec>=it.meta?"✅":"▫️"} ${it.n}: ${it.rec}/${it.meta}${it.meta-it.rec>0?` (faltan ${it.meta-it.rec})`:""}\n`; });
+  t += `\n💰 Recaudado: ${clp(tRec)} · Gastado: ${clp(tGas)} · Saldo: ${clp(tRec-tGas)}`;
+  t += "\n\nAnótate y apoya con lo que puedas. Juntos vamos sumando. 🙌";
+  navigator.clipboard.writeText(t).then(()=>toast("Resumen copiado ✓")).catch(()=>{ prompt("Copia el texto:", t); });
+}
+function informe(){
+  const tRec = S.movs.filter(m=>m.t==="in").reduce((a,m)=>a+m.m,0);
+  const tGas = S.movs.filter(m=>m.t==="out").reduce((a,m)=>a+m.m,0);
+  const tItems = S.items.reduce((a,i)=>a+i.rec,0);
+  const hoy = new Date().toLocaleDateString("es-CL",{day:"numeric",month:"long",year:"numeric"});
+  const filas = S.items.map(it=>`<tr><td>${it.n}</td><td class="c">${it.meta}</td><td class="c">${it.rec}</td><td class="c">${it.rec>=it.meta?"✅":Math.max(0,it.meta-it.rec)}</td></tr>`).join("");
+  const aportes = S.movs.filter(m=>m.t==="in").map(m=>`<tr><td>${m.f}</td><td>${m.d.replace(" — aporte en dinero","")}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin aportes en dinero registrados</td></tr>`;
+  const boletas = S.movs.filter(m=>m.t==="out" && m.b).map(m=>`<figure><img src="${m.b}"><figcaption>${m.d} · ${clp(m.m)}<br><small>${m.f}</small></figcaption></figure>`).reverse().join("");
+  const gastos = S.movs.filter(m=>m.t==="out").map(m=>`<tr><td>${m.f}</td><td>${m.d}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin gastos registrados</td></tr>`;
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rendición de cuentas — Tocopilla</title><style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Helvetica Neue',Arial,sans-serif;background:linear-gradient(160deg,#0d1b33 0%,#122442 55%,#1a2f52 100%);color:#fff;padding:26px 20px;min-height:100vh}
+  .w{max-width:640px;margin:0 auto}
+  h1{font-size:21px;font-weight:900;text-transform:uppercase;letter-spacing:1px;text-align:center}
+  h1 span{color:#f5a623}
+  .sub{text-align:center;font-size:11px;color:#9fb2cf;letter-spacing:2px;text-transform:uppercase;margin:5px 0 18px}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .card{border:1.5px solid rgba(245,166,35,.4);border-radius:12px;padding:12px;background:rgba(245,166,35,.06);text-align:center}
+  .card .n{font-size:19px;font-weight:900;color:#f5a623}.card .t{font-size:10.5px;color:#c9d6ea;margin-top:2px}
+  h2{font-size:13px;font-weight:900;text-transform:uppercase;color:#f5a623;letter-spacing:1px;margin:18px 0 8px;border-left:4px solid #f5a623;padding-left:8px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;color:#ffd97a;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:6px 6px;border-bottom:1.5px solid rgba(245,166,35,.4)}
+  td{padding:6px;border-bottom:1px dashed rgba(255,255,255,.18);color:#dbe5f5}
+  td.c,th.c{text-align:center}td.r,th.r{text-align:right;font-weight:900;color:#ffd97a}
+  .muted{color:#7f92b3}
+  .nota{margin-top:18px;font-size:11.5px;color:#c9d6ea;line-height:1.55;text-align:center}
+  .foot{margin-top:14px;text-align:center;font-size:11px;color:#9fb2cf}
+  .foot b{color:#ffd97a}
+  .print{display:block;margin:20px auto 0;padding:12px 28px;border:none;border-radius:99px;background:#f5a623;color:#0d1b33;font-weight:900;font-size:14px}
+  .bols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .bols figure{background:rgba(255,255,255,.05);border-radius:10px;padding:8px;text-align:center}
+  .bols img{width:100%;border-radius:8px;border:1.5px solid rgba(245,166,35,.4)}
+  .bols figcaption{font-size:11px;color:#dbe5f5;margin-top:5px;line-height:1.4}
+  .bols small{color:#7f92b3}
+  @media print{.print{display:none}body{background:#0d1b33!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bols{grid-template-columns:1fr 1fr}figure{break-inside:avoid}}
+  </style></head><body><div class="w">
+  <h1>Rendición de <span>cuentas</span></h1>
+  <div class="sub">Recolección Solidaria para Tocopilla · al ${hoy}</div>
+  <div class="cards">
+    <div class="card"><div class="n">${tItems.toLocaleString("es-CL")}</div><div class="t">artículos recibidos</div></div>
+    <div class="card"><div class="n">${clp(tRec)}</div><div class="t">dinero recaudado</div></div>
+    <div class="card"><div class="n">${clp(tGas)}</div><div class="t">invertido en compras</div></div>
+    <div class="card"><div class="n">${clp(tRec-tGas)}</div><div class="t">saldo disponible</div></div>
+  </div>
+  <h2>Inventario de donaciones</h2>
+  <table><tr><th>Artículo</th><th class="c">Meta</th><th class="c">Recibido</th><th class="c">Faltan</th></tr>${filas}</table>
+  <h2>Aportes en dinero</h2>
+  <table><tr><th>Fecha</th><th>Donante</th><th class="r">Monto</th></tr>${aportes}</table>
+  <h2>Compras y gastos</h2>
+  <table><tr><th>Fecha</th><th>Detalle</th><th class="r">Monto</th></tr>${gastos}</table>
+  ${boletas ? `<h2>Comprobantes</h2><div class="bols">${boletas}</div>` : ""}
+  <p class="nota">Cada aporte, en especie o en dinero, se destina íntegramente a la ayuda para las familias afectadas por el aluvión en Tocopilla. Gracias por confiar y ser parte. Juntos vamos sumando. 🙌</p>
+  <div class="foot">Coordina: Eduardo Perrot · 📲 +56 9 3017 3701 · <b>@edu_perrot</b><br>kingdomlegacyanf-cmyk.github.io/tocopilla/</div>
+  <button class="print" onclick="window.print()">🖨️ Guardar como PDF / Imprimir</button>
+  </div></body></html>`;
+  const v = window.open("", "_blank");
+  if (v) { v.document.write(html); v.document.close(); }
+  else { toast("Permite ventanas emergentes"); }
+}
+function respaldar(){
+  const a = document.createElement("a");
+  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(S));
+  a.download = "respaldo-donaciones-tocopilla.json"; a.click();
+  toast("Respaldo descargado ✓");
+}
+function importar(inp){
+  const f = inp.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { const s = JSON.parse(rd.result); if (s.items && s.movs) { S = s; save(); toast("Datos importados ✓"); } else toast("Archivo no válido"); } catch(e){ toast("Archivo no válido"); } };
+  rd.readAsText(f); inp.value = "";
+}
+render();
+</script>
+</body>
+</html>
