@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Control de Donaciones — Tocopilla</title>
+<title>Donaciones Tocopilla</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -16,11 +16,15 @@
   h1 span { color: #f5a623; }
   .sub { text-align: center; font-size: 11px; color: #9fb2cf; letter-spacing: 2px; text-transform: uppercase; margin: 4px 0 16px; }
   /* Tabs */
-  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 8;
+    display: flex; gap: 0; background: #0a1628;
+    border-top: 2px solid rgba(245,166,35,0.5);
+    padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+  }
   .tab {
-    flex: 1; text-align: center; padding: 10px 4px; border-radius: 10px;
-    font-size: 12.5px; font-weight: 900; color: #9fb2cf; background: rgba(255,255,255,0.06);
-    border: 1.5px solid transparent; cursor: pointer;
+    flex: 1; text-align: center; padding: 10px 2px; border-radius: 10px;
+    font-size: 12px; font-weight: 900; color: #9fb2cf; cursor: pointer;
   }
   .tab.on { color: #0d1b33; background: #f5a623; }
   .page { display: none; } .page.on { display: block; }
@@ -84,14 +88,24 @@
     background: none; color: #f5a623; font-weight: 900; font-size: 12px; cursor: pointer;
   }
   .empty { text-align: center; color: #7f92b3; font-size: 12.5px; padding: 18px 0; }
+  .fila-compra { display: flex; gap: 6px; margin-bottom: 8px; }
+  .fila-compra select { flex: 1; margin-bottom: 0; }
+  .fila-compra input { width: 76px; margin-bottom: 0; }
+  .fila-compra button { width: 40px; border: none; border-radius: 9px; background: rgba(255,255,255,0.12); color: #ff9b9b; font-size: 16px; cursor: pointer; }
   .foto-btn {
     display: block; text-align: center; padding: 10px; border-radius: 9px;
     border: 1.5px dashed rgba(245,166,35,0.55); color: #ffd97a; font-size: 13px;
     margin-bottom: 8px; cursor: pointer;
   }
   .mov img.mini { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1.5px solid rgba(245,166,35,0.5); }
+  .ia-chat { max-height: 46vh; overflow-y: auto; margin-bottom: 10px; }
+  .ia-msg { border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.55; margin-bottom: 8px; white-space: pre-wrap; }
+  .ia-msg.u { background: #f5a623; color: #0d1b33; font-weight: bold; margin-left: 40px; }
+  .ia-msg.a { background: rgba(255,255,255,0.08); color: #e8eefb; margin-right: 24px; }
+  .ia-sug { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ia-sug span { font-size: 11.5px; color: #ffd97a; border: 1px solid rgba(245,166,35,0.5); border-radius: 99px; padding: 5px 10px; cursor: pointer; }
   .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(140px);
     background: #35c46f; color: #05240f; font-weight: 900; font-size: 13px;
     padding: 10px 20px; border-radius: 99px; transition: transform .25s; z-index: 9;
   }
@@ -100,14 +114,15 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Control de Donaciones <span>Tocopilla</span></h1>
-  <div class="sub">Recolección solidaria · uso interno</div>
+  <h1>Donaciones <span>Tocopilla</span></h1>
+  <div class="sub">Registro de recolección solidaria · uso interno</div>
 
   <div class="tabs">
     <div class="tab on" data-p="resumen">Resumen</div>
     <div class="tab" data-p="inventario">Inventario</div>
     <div class="tab" data-p="dinero">Dinero</div>
     <div class="tab" data-p="movs">Registro</div>
+    <div class="tab" data-p="ia">🤖</div>
   </div>
 
   <!-- RESUMEN -->
@@ -130,6 +145,12 @@
 
   <!-- INVENTARIO -->
   <div class="page" id="p-inventario">
+    <div class="form">
+      <h3>➕ Agregar artículo nuevo</h3>
+      <input type="text" id="nu-nombre" placeholder="Nombre (ej. Frazadas)">
+      <input type="number" id="nu-meta" placeholder="Meta (opcional)" inputmode="numeric">
+      <button class="go" onclick="nuevoItem()">Agregar a la lista</button>
+    </div>
     <div class="form">
       <h3>Registrar llegada</h3>
       <select id="in-item"></select>
@@ -156,8 +177,11 @@
       <h3>Compra / gasto</h3>
       <input type="number" id="ga-monto" placeholder="Monto CLP" inputmode="numeric">
       <input type="text" id="ga-detalle" placeholder="Detalle (ej. 10 packs de agua)">
+      <div id="ga-items"></div>
+      <button class="go" style="background:rgba(255,255,255,0.12);color:#ffd97a;margin-bottom:8px" onclick="filaCompra()">➕ Agregar artículo comprado</button>
       <label class="foto-btn" for="ga-boleta">🧾 <span id="ga-boleta-txt">Adjuntar boleta (foto)</span></label>
-      <input type="file" id="ga-boleta" accept="image/*" style="display:none" onchange="document.getElementById('ga-boleta-txt').textContent=this.files[0]?('✓ '+this.files[0].name.slice(0,24)):'Adjuntar boleta (foto)'">
+      <input type="file" id="ga-boleta" accept="image/*" style="display:none" onchange="boletaElegida(this)">
+      <button class="go" id="btn-leer" style="display:none;background:rgba(53,196,111,0.9);margin-bottom:8px" onclick="leerBoleta()">🤖 Leer boleta con IA</button>
       <button class="go red" onclick="gasto()">Registrar gasto</button>
     </div>
   </div>
@@ -165,6 +189,34 @@
   <!-- MOVIMIENTOS -->
   <div class="page" id="p-movs">
     <div id="mov-lista"></div>
+  </div>
+
+  <!-- ASISTENTE -->
+  <div class="page" id="p-ia">
+    <div class="form" id="ia-config">
+      <h3>🔑 Conexión con IA (Claude)</h3>
+      <div id="key-off">
+        <input type="password" id="ia-key" placeholder="Pega tu clave sk-ant-...">
+        <button class="go" onclick="guardarClave()">Guardar en este dispositivo</button>
+        <p style="font-size:10.5px;color:#9fb2cf;margin-top:6px;line-height:1.5">La clave se guarda solo en este teléfono. No va en el código, no se comparte y no se incluye en los respaldos.</p>
+      </div>
+      <div id="key-on" style="display:none">
+        <p style="font-size:12.5px;color:#35c46f;font-weight:bold">✓ IA conectada</p>
+        <button class="go red" style="margin-top:8px" onclick="borrarClave()">Desconectar y borrar clave</button>
+      </div>
+    </div>
+    <div class="form">
+      <h3>🤖 Asistente del inventario</h3>
+      <div id="ia-chat" class="ia-chat"></div>
+      <input type="text" id="ia-q" placeholder="Pregunta: ¿cuánto falta de agua?" onkeydown="if(event.key==='Enter')preguntar()">
+      <button class="go" onclick="preguntar()">Preguntar</button>
+      <div class="ia-sug">
+        <span onclick="preguntar('¿qué falta?')">¿Qué falta?</span>
+        <span onclick="preguntar('¿cuánto dinero queda?')">¿Cuánto dinero queda?</span>
+        <span onclick="preguntar('resumen')">Resumen</span>
+        <span onclick="preguntar('¿quiénes han aportado?')">¿Quiénes han aportado?</span>
+      </div>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast">Guardado ✓</div>
@@ -182,20 +234,37 @@ const METAS = [
   ["Leche caja 200 ml", 60],
   ["Barras de cereal", 100],
   ["Néctar caja 200 ml", 100],
-  ["Higiene personal (cajas)", 6],
+  ["Papel higiénico (rollos)", 60],
+  ["Jabón (unidades)", 40],
+  ["Shampoo (unidades)", 20],
+  ["Pasta de dientes (unidades)", 30],
+  ["Cepillos de dientes (unidades)", 30],
+  ["Toallas húmedas (paquetes)", 15],
+  ["Alcohol gel (unidades)", 15],
   ["Pañales niño (paquetes)", 10],
   ["Pañales adulto (paquetes)", 10],
-  ["Toallas higiénicas (paq.)", 30],
-  ["Limpieza y protección (cajas)", 4],
+  ["Toallas higiénicas (paquetes)", 30],
+  ["Guantes de aseo (pares)", 20],
   ["Mascarillas KN95 (cajas)", 5],
+  ["Cloro (botellas)", 15],
+  ["Detergente (unidades)", 10],
+  ["Esponjas (unidades)", 20],
   ["Bolsas basura industrial (rollos)", 20],
-  ["Palas y escobillones", 3]
+  ["Palas (unidades)", 3],
+  ["Escobillones (unidades)", 3]
 ];
+const GENERICOS_VIEJOS = ["Higiene personal (cajas)", "Limpieza y protección (cajas)", "Toallas higiénicas (paq.)", "Palas y escobillones"];
 const K = "tocopilla-donaciones-v1";
 let S = load();
 function load(){
-  try { const s = JSON.parse(localStorage.getItem(K)); if (s && s.items) return s; } catch(e){}
-  return { items: METAS.map(m => ({ n: m[0], meta: m[1], rec: 0 })), movs: [] };
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(K)); } catch(e){}
+  if (!st || !st.items) return { items: METAS.map(m => ({ n: m[0], meta: m[1], rec: 0 })), movs: [] };
+  // migración: agrega los ítems nuevos que falten y retira genéricos antiguos sin datos
+  const nombres = st.items.map(i => i.n);
+  METAS.forEach(m => { if (!nombres.includes(m[0])) st.items.push({ n: m[0], meta: m[1], rec: 0 }); });
+  st.items = st.items.filter(i => !(GENERICOS_VIEJOS.includes(i.n) && i.rec === 0));
+  return st;
 }
 function save(){ try { localStorage.setItem(K, JSON.stringify(S)); } catch(e){} render(); }
 function clp(n){ return "$" + (n||0).toLocaleString("es-CL"); }
@@ -212,6 +281,15 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
 });
 
 // Ingresos en especie
+function nuevoItem(){
+  const n = document.getElementById("nu-nombre").value.trim();
+  const meta = Math.max(1, Math.round(+document.getElementById("nu-meta").value) || 1);
+  if (!n) { toast("Escribe el nombre"); return; }
+  if (S.items.some(i => i.n.toLowerCase() === n.toLowerCase())) { toast("Ya existe en la lista"); return; }
+  S.items.push({ n: n, meta: meta, rec: 0 });
+  document.getElementById("nu-nombre").value = ""; document.getElementById("nu-meta").value = "";
+  save(); toast("Artículo agregado ✓");
+}
 function ingresar(){
   const i = +document.getElementById("in-item").value;
   const c = +document.getElementById("in-cant").value;
@@ -238,15 +316,82 @@ function aporte(){
   document.getElementById("ap-monto").value=""; document.getElementById("ap-donante").value="";
   save(); toast("Aporte registrado ✓");
 }
+function boletaElegida(inp){
+  document.getElementById("ga-boleta-txt").textContent = inp.files[0] ? ("✓ " + inp.files[0].name.slice(0,24)) : "Adjuntar boleta (foto)";
+  document.getElementById("btn-leer").style.display = (inp.files[0] && claveIA()) ? "block" : "none";
+}
+function comprimirBoleta(file, cb){
+  const img = new Image(); const rd = new FileReader();
+  rd.onload = () => { img.src = rd.result; };
+  img.onload = () => {
+    const max = 1100, esc = Math.min(1, max/Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width*esc); c.height = Math.round(img.height*esc);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    cb(c.toDataURL("image/jpeg", 0.7));
+  };
+  img.onerror = () => cb(null);
+  rd.readAsDataURL(file);
+}
+async function leerBoleta(){
+  const file = document.getElementById("ga-boleta").files[0];
+  if (!file || !claveIA()) return;
+  toast("Leyendo boleta…");
+  comprimirBoleta(file, async (dataUrl) => {
+    if (!dataUrl) { toast("No pude leer la imagen"); return; }
+    try {
+      const nombres = S.items.map((it,i)=>i+": "+it.n).join("\n");
+      const resp = await llamarIA([
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } },
+        { type: "text", text: "Lee esta boleta chilena. Responde SOLO un JSON válido, sin texto extra ni ```: {\"total\": numero, \"comercio\": \"nombre\", \"articulos\": [{\"indice\": n, \"cantidad\": n}]}. Para articulos usa el indice del inventario que mejor calce (omite lo que no calce):\n" + nombres }
+      ]);
+      const j = JSON.parse(resp.replace(/```json|```/g,"").trim());
+      if (j.total > 0) document.getElementById("ga-monto").value = Math.round(j.total);
+      if (j.comercio) document.getElementById("ga-detalle").value = "Compra " + j.comercio;
+      document.getElementById("ga-items").innerHTML = "";
+      (j.articulos||[]).forEach(a => {
+        if (S.items[a.indice] && a.cantidad > 0) {
+          filaCompra();
+          const f = document.querySelector("#ga-items .fila-compra:last-child");
+          f.querySelector(".fc-item").value = a.indice;
+          f.querySelector(".fc-cant").value = a.cantidad;
+        }
+      });
+      toast("Boleta leída ✓ Revisa y registra");
+    } catch(e) { toast("No pude leer la boleta: " + e.message.slice(0,40)); }
+  });
+}
+function filaCompra(){
+  const cont = document.getElementById("ga-items");
+  const div = document.createElement("div");
+  div.className = "fila-compra";
+  div.innerHTML = '<select class="fc-item">' + S.items.map((it,i)=>`<option value="${i}">${esc(it.n)}</option>`).join("") + '</select>' +
+    '<input class="fc-cant" type="number" inputmode="numeric" placeholder="Cant.">' +
+    '<button onclick="this.parentNode.remove()">✕</button>';
+  cont.appendChild(div);
+}
 function gasto(){
   const m = Math.round(+document.getElementById("ga-monto").value);
   const d = document.getElementById("ga-detalle").value.trim();
   if (!m || m<=0) { toast("Ingresa el monto"); return; }
   const file = document.getElementById("ga-boleta").files[0];
+  // artículos comprados marcados en las filas
+  const compras = [];
+  document.querySelectorAll("#ga-items .fila-compra").forEach(f => {
+    const i = +f.querySelector(".fc-item").value;
+    const c = Math.round(+f.querySelector(".fc-cant").value);
+    if (c > 0) compras.push({ i: i, c: c });
+  });
   const fin = (b) => {
     const mv = { t:"out", f:fecha(), d:(d||"Compra"), m:m };
     if (b) mv.b = b;
+    if (compras.length) {
+      mv.it = compras;
+      compras.forEach(x => { S.items[x.i].rec += x.c; });
+      mv.d += " · " + compras.map(x => x.c + "× " + S.items[x.i].n).join(", ");
+    }
     S.movs.unshift(mv);
+    document.getElementById("ga-items").innerHTML = "";
     document.getElementById("ga-monto").value=""; document.getElementById("ga-detalle").value="";
     document.getElementById("ga-boleta").value=""; document.getElementById("ga-boleta-txt").textContent="Adjuntar boleta (foto)";
     try { save(); toast("Gasto registrado ✓"); }
@@ -275,6 +420,7 @@ function borrar(idx){
   const mv = S.movs[idx];
   if (!confirm("¿Eliminar este registro?")) return;
   if (mv.t==="esp" && typeof mv.item==="number") S.items[mv.item].rec = Math.max(0, S.items[mv.item].rec - mv.c);
+  if (mv.t==="out" && mv.it) mv.it.forEach(x => { if (S.items[x.i]) S.items[x.i].rec = Math.max(0, S.items[x.i].rec - x.c); });
   S.movs.splice(idx,1); save();
 }
 
@@ -315,6 +461,115 @@ function render(){
     </div>`).join("") : `<div class="empty">Aún no hay movimientos.<br>Registra ingresos en Inventario o Dinero.</div>`;
 }
 function r(id,v){ document.getElementById(id).textContent=v; }
+
+// ===== IA (Claude) =====
+const KIA = "tocopilla-ia-key";
+let historIA = [];
+function claveIA(){ try { return localStorage.getItem(KIA) || ""; } catch(e){ return ""; } }
+function guardarClave(){
+  const k = document.getElementById("ia-key").value.trim();
+  if (!k.startsWith("sk-ant-")) { toast("La clave debe empezar con sk-ant-"); return; }
+  localStorage.setItem(KIA, k);
+  document.getElementById("ia-key").value = "";
+  pintaClave(); toast("IA conectada ✓");
+}
+function borrarClave(){ localStorage.removeItem(KIA); historIA = []; pintaClave(); toast("Clave eliminada"); }
+function pintaClave(){
+  const on = !!claveIA();
+  document.getElementById("key-off").style.display = on ? "none" : "block";
+  document.getElementById("key-on").style.display = on ? "block" : "none";
+}
+function datosParaIA(){
+  const tRec = S.movs.filter(m=>m.t==="in").reduce((a,m)=>a+m.m,0);
+  const tGas = S.movs.filter(m=>m.t==="out").reduce((a,m)=>a+m.m,0);
+  return "INVENTARIO (nombre | meta | recibido):\n" +
+    S.items.map(i=>`${i.n} | ${i.meta} | ${i.rec}`).join("\n") +
+    `\n\nDINERO: recaudado ${clp(tRec)}, gastado ${clp(tGas)}, saldo ${clp(tRec-tGas)}` +
+    "\n\nÚLTIMOS MOVIMIENTOS:\n" +
+    S.movs.slice(0,25).map(m=>`[${m.f}] ${m.t==="in"?"APORTE $"+m.m:m.t==="out"?"GASTO $"+m.m:"ESPECIE"} — ${m.d}`).join("\n");
+}
+async function llamarIA(contenidoUsuario){
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": claveIA(),
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1024,
+      system: "Eres el asistente de la Recolección Solidaria para Tocopilla de Eduardo. Respondes en español chileno, breve y directo, sobre el inventario de donaciones, el dinero y los movimientos. Usa SOLO los datos entregados; si algo no está en los datos, dilo. Formato simple para leer en un teléfono.\n\nDATOS ACTUALES:\n" + datosParaIA(),
+      messages: historIA.concat([{ role: "user", content: contenidoUsuario }])
+    })
+  });
+  if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error((e.error&&e.error.message)||("HTTP "+r.status)); }
+  const data = await r.json();
+  return data.content.filter(b=>b.type==="text").map(b=>b.text).join("\n");
+}
+
+// Asistente local (analiza los datos y responde)
+function norm(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+function iaMsg(t, quien){ const c=document.getElementById("ia-chat"); const d=document.createElement("div"); d.className="ia-msg "+quien; d.textContent=t; c.appendChild(d); c.scrollTop=c.scrollHeight; }
+async function preguntar(fija){
+  const inp = document.getElementById("ia-q");
+  const q = fija || inp.value.trim();
+  if (!q) return;
+  iaMsg(q, "u"); if (!fija) inp.value = "";
+  if (!claveIA()) { iaMsg(responder(norm(q)), "a"); return; }
+  const pensando = document.createElement("div");
+  pensando.className = "ia-msg a"; pensando.textContent = "Pensando…";
+  document.getElementById("ia-chat").appendChild(pensando);
+  try {
+    const resp = await llamarIA([{ type: "text", text: q }]);
+    pensando.remove(); iaMsg(resp, "a");
+    historIA.push({ role: "user", content: q }, { role: "assistant", content: resp });
+    if (historIA.length > 16) historIA = historIA.slice(-16);
+  } catch(e) {
+    pensando.remove();
+    iaMsg("⚠️ No pude conectar con la IA (" + e.message + "). Te respondo con el cálculo local:\n\n" + responder(norm(q)), "a");
+  }
+}
+function responder(q){
+  const tRec = S.movs.filter(m=>m.t==="in").reduce((a,m)=>a+m.m,0);
+  const tGas = S.movs.filter(m=>m.t==="out").reduce((a,m)=>a+m.m,0);
+  const tItems = S.items.reduce((a,i)=>a+i.rec,0);
+  // 1) ¿pregunta por un artículo específico?
+  const it = S.items.find(i => { const n = norm(i.n); return n.split(/[ (]/).some(p => p.length>3 && q.includes(p)); });
+  if (it && /falta|cuant|hay|llev|recib|meta|va/.test(q)) {
+    const f = Math.max(0, it.meta - it.rec);
+    return f===0
+      ? `✅ ${it.n}: meta cumplida (${it.rec}/${it.meta}${it.rec>it.meta?", +"+(it.rec-it.meta)+" extra":""}).`
+      : `${it.n}: llevas ${it.rec} de ${it.meta}. Faltan ${f}.`;
+  }
+  // 2) dinero
+  if (/dinero|plata|saldo|queda|caja|efectivo/.test(q))
+    return `💰 Recaudado: ${clp(tRec)}\nGastado en compras: ${clp(tGas)}\nSaldo disponible: ${clp(tRec-tGas)}`;
+  // 3) qué falta (lo más urgente)
+  if (/falta|urgente|priorid|necesit|comprar/.test(q)) {
+    const pend = S.items.filter(i=>i.meta-i.rec>0).sort((a,b)=>(b.meta-b.rec)/b.meta-(a.meta-a.rec)/a.meta).slice(0,6);
+    if (!pend.length) return "🎉 ¡Todas las metas están cumplidas!";
+    return "Lo más urgente:\n" + pend.map(i=>`▫️ ${i.n}: faltan ${i.meta-i.rec} de ${i.meta}`).join("\n");
+  }
+  // 4) donantes
+  if (/quien|donante|aport|gente|personas/.test(q)) {
+    const dons = [...new Set(S.movs.filter(m=>m.t==="esp"||m.t==="in").map(m=>m.d.split(" · ")[0].split(" — ")[0]).filter(d=>d && !/^[+\-]?\d/.test(d) && d!=="Aporte"))];
+    return dons.length ? `Han aportado ${dons.length} personas/familias:\n${dons.slice(0,15).map(d=>"▫️ "+d).join("\n")}${dons.length>15?"\n…y más":""}` : "Aún no hay donantes con nombre registrado.";
+  }
+  // 5) metas cumplidas
+  if (/cumplid|complet|logruniversalad|listo/.test(q)) {
+    const ok = S.items.filter(i=>i.rec>=i.meta);
+    return ok.length ? `✅ Metas cumplidas (${ok.length}):\n`+ok.map(i=>"▫️ "+i.n).join("\n") : "Todavía ninguna meta cumplida. ¡Vamos sumando!";
+  }
+  // 6) resumen general
+  if (/resum|como va|avance|estado|total/.test(q)) {
+    const av = Math.round(S.items.reduce((a,i)=>a+Math.min(1,i.rec/i.meta),0)/S.items.length*100);
+    const pend = S.items.filter(i=>i.meta-i.rec>0).length;
+    return `📦 Avance global: ${av}%\nArtículos recibidos: ${tItems}\nÍtems pendientes: ${pend} de ${S.items.length}\n💰 Saldo: ${clp(tRec-tGas)} (recaudado ${clp(tRec)}, gastado ${clp(tGas)})`;
+  }
+  return "Puedo responder sobre el inventario y el dinero. Prueba:\n▫️ ¿Cuánto falta de arroz?\n▫️ ¿Qué falta?\n▫️ ¿Cuánto dinero queda?\n▫️ ¿Quiénes han aportado?\n▫️ Resumen";
+}
 
 // Herramientas
 function copiarResumen(){
@@ -399,6 +654,7 @@ function importar(inp){
   rd.readAsText(f); inp.value = "";
 }
 render();
+pintaClave();
 </script>
 </body>
 </html>
