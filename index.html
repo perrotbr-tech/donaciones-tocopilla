@@ -255,6 +255,21 @@ const METAS = [
 ];
 const GENERICOS_VIEJOS = ["Higiene personal (cajas)", "Limpieza y protección (cajas)", "Toallas higiénicas (paq.)", "Palas y escobillones"];
 const K = "tocopilla-donaciones-v1";
+// --- Boletas en IndexedDB (gran capacidad; localStorage queda liviano) ---
+let BOL = {};
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open("tocopilla-db",1); r.onupgradeneeded=()=>r.result.createObjectStore("boletas"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function bolGuardar(id,data){ const d=await idb(); return new Promise((res,rej)=>{ const t=d.transaction("boletas","readwrite"); t.objectStore("boletas").put(data,id); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
+async function bolTodas(){ try{ const d=await idb(); return await new Promise((res)=>{ const st=d.transaction("boletas").objectStore("boletas"); const out={}; const c=st.openCursor(); c.onsuccess=e=>{ const cur=e.target.result; if(cur){ out[cur.key]=cur.value; cur.continue(); } else res(out); }; c.onerror=()=>res({}); }); }catch(e){ return {}; } }
+async function bolBorrar(id){ try{ const d=await idb(); d.transaction("boletas","readwrite").objectStore("boletas").delete(id); }catch(e){} delete BOL[id]; }
+async function migrarBoletas(){
+  let mov = false;
+  for (const m of S.movs){
+    if (m.b){ const id = "b" + Date.now() + Math.random().toString(36).slice(2,6);
+      try { await bolGuardar(id, m.b); BOL[id] = m.b; m.bid = id; delete m.b; mov = true; } catch(e){}
+    }
+  }
+  if (mov) save();
+}
 let S = load();
 function load(){
   let st = null;
@@ -269,7 +284,7 @@ function load(){
 function save(){ try { localStorage.setItem(K, JSON.stringify(S)); } catch(e){} render(); }
 function clp(n){ return "$" + (n||0).toLocaleString("es-CL"); }
 function esc(t){ const d=document.createElement("div"); d.textContent=t||""; return d.innerHTML; }
-function fecha(){ const d = new Date(); return d.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}); }
+function fecha(){ const d = new Date(); return d.toLocaleDateString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric"}) + " " + d.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}); }
 function toast(t){ const e=document.getElementById("toast"); e.textContent=t; e.classList.add("show"); setTimeout(()=>e.classList.remove("show"),1400); }
 
 // Tabs
@@ -384,7 +399,7 @@ function gasto(){
   });
   const fin = (b) => {
     const mv = { t:"out", f:fecha(), d:(d||"Compra"), m:m };
-    if (b) mv.b = b;
+    if (b) { const id = "b" + Date.now(); mv.bid = id; BOL[id] = b; bolGuardar(id, b).catch(()=>{ delete mv.bid; delete BOL[id]; toast("Guardado sin foto"); save(); }); }
     if (compras.length) {
       mv.it = compras;
       compras.forEach(x => { S.items[x.i].rec += x.c; });
@@ -394,8 +409,7 @@ function gasto(){
     document.getElementById("ga-items").innerHTML = "";
     document.getElementById("ga-monto").value=""; document.getElementById("ga-detalle").value="";
     document.getElementById("ga-boleta").value=""; document.getElementById("ga-boleta-txt").textContent="Adjuntar boleta (foto)";
-    try { save(); toast("Gasto registrado ✓"); }
-    catch(e){ if (b) { delete mv.b; save(); toast("Guardado sin foto (memoria llena)"); } }
+    save(); toast("Gasto registrado ✓");
   };
   if (!file) { fin(null); return; }
   const img = new Image();
@@ -412,7 +426,7 @@ function gasto(){
   rd.readAsDataURL(file);
 }
 function verBoleta(idx){
-  const b = S.movs[idx] && S.movs[idx].b; if (!b) return;
+  const mv = S.movs[idx]; const b = mv && (mv.b || (mv.bid && BOL[mv.bid])); if (!b) return;
   const v = window.open("", "_blank");
   if (v) { v.document.write('<body style="margin:0;background:#0d1b33;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="'+b+'" style="max-width:100%;max-height:100vh"></body>'); v.document.close(); }
 }
@@ -420,6 +434,7 @@ function borrar(idx){
   const mv = S.movs[idx];
   if (!confirm("¿Eliminar este registro?")) return;
   if (mv.t==="esp" && typeof mv.item==="number") S.items[mv.item].rec = Math.max(0, S.items[mv.item].rec - mv.c);
+  if (mv.bid) bolBorrar(mv.bid);
   if (mv.t==="out" && mv.it) mv.it.forEach(x => { if (S.items[x.i]) S.items[x.i].rec = Math.max(0, S.items[x.i].rec - x.c); });
   S.movs.splice(idx,1); save();
 }
@@ -455,7 +470,7 @@ function render(){
   document.getElementById("mov-lista").innerHTML = S.movs.length ? S.movs.map((m,idx)=>`
     <div class="mov">
       <div class="d">${esc(m.d)}<small>${esc(m.f)}</small></div>
-      ${m.b?`<img class="mini" src="${m.b}" onclick="verBoleta(${idx})">`:""}
+      ${(m.bid&&BOL[m.bid])?`<img class="mini" src="${BOL[m.bid]}" onclick="verBoleta(${idx})">`:(m.b?`<img class="mini" src="${m.b}" onclick="verBoleta(${idx})">`:"")}
       <div class="v ${m.t}">${m.t==="in"?"+"+clp(m.m):m.t==="out"?"−"+clp(m.m):"especie"}</div>
       <button class="x" onclick="borrar(${idx})">✕</button>
     </div>`).join("") : `<div class="empty">Aún no hay movimientos.<br>Registra ingresos en Inventario o Dinero.</div>`;
@@ -500,7 +515,8 @@ async function llamarIA(contenidoUsuario){
     body: JSON.stringify({
       model: "claude-sonnet-4-6",
       max_tokens: 1024,
-      system: "Eres el asistente de la Recolección Solidaria para Tocopilla de Eduardo. Respondes en español chileno, breve y directo, sobre el inventario de donaciones, el dinero y los movimientos. Usa SOLO los datos entregados; si algo no está en los datos, dilo. Formato simple para leer en un teléfono.\n\nDATOS ACTUALES:\n" + datosParaIA(),
+      tools: [{ "type": "web_search_20250305", "name": "web_search" }],
+      system: "Eres el asistente de la Recolección Solidaria para Tocopilla de Eduardo. Respondes en español chileno, breve y directo. Para el inventario, dinero y movimientos usa los DATOS ACTUALES entregados abajo. Si Eduardo pide precios, valores de mercado o información externa, USA la búsqueda web (precios de supermercados chilenos como Líder, Jumbo, Unimarc, Alvi) y combínala con sus datos. Responde en TEXTO PLANO, sin asteriscos ni markdown, con viñetas simples ▫️, pensado para leer en un teléfono.\n\nDATOS ACTUALES:\n" + datosParaIA(),
       messages: historIA.concat([{ role: "user", content: contenidoUsuario }])
     })
   });
@@ -511,7 +527,7 @@ async function llamarIA(contenidoUsuario){
 
 // Asistente local (analiza los datos y responde)
 function norm(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
-function iaMsg(t, quien){ const c=document.getElementById("ia-chat"); const d=document.createElement("div"); d.className="ia-msg "+quien; d.textContent=t; c.appendChild(d); c.scrollTop=c.scrollHeight; }
+function iaMsg(t, quien){ t = (t||"").replace(/\*\*/g, ""); const c=document.getElementById("ia-chat"); const d=document.createElement("div"); d.className="ia-msg "+quien; d.textContent=t; c.appendChild(d); c.scrollTop=c.scrollHeight; }
 async function preguntar(fija){
   const inp = document.getElementById("ia-q");
   const q = fija || inp.value.trim();
@@ -588,7 +604,7 @@ function informe(){
   const hoy = new Date().toLocaleDateString("es-CL",{day:"numeric",month:"long",year:"numeric"});
   const filas = S.items.map(it=>`<tr><td>${it.n}</td><td class="c">${it.meta}</td><td class="c">${it.rec}</td><td class="c">${it.rec>=it.meta?"✅":Math.max(0,it.meta-it.rec)}</td></tr>`).join("");
   const aportes = S.movs.filter(m=>m.t==="in").map(m=>`<tr><td>${m.f}</td><td>${esc(m.d.replace(" — aporte en dinero",""))}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin aportes en dinero registrados</td></tr>`;
-  const boletas = S.movs.filter(m=>m.t==="out" && m.b).map(m=>`<figure><img src="${m.b}"><figcaption>${esc(m.d)} · ${clp(m.m)}<br><small>${m.f}</small></figcaption></figure>`).reverse().join("");
+  const boletas = S.movs.filter(m=>m.t==="out" && (m.b || (m.bid&&BOL[m.bid]))).map(m=>`<figure><img src="${m.b||BOL[m.bid]}"><figcaption>${esc(m.d)} · ${clp(m.m)}<br><small>${m.f}</small></figcaption></figure>`).reverse().join("");
   const gastos = S.movs.filter(m=>m.t==="out").map(m=>`<tr><td>${m.f}</td><td>${esc(m.d)}</td><td class="r">${clp(m.m)}</td></tr>`).reverse().join("") || `<tr><td colspan="3" class="c muted">Sin gastos registrados</td></tr>`;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rendición de cuentas — Tocopilla</title><style>
@@ -642,17 +658,27 @@ function informe(){
   else { toast("Permite ventanas emergentes"); }
 }
 function respaldar(){
+  const usadas = {}; S.movs.forEach(m => { if (m.bid && BOL[m.bid]) usadas[m.bid] = BOL[m.bid]; });
   const a = document.createElement("a");
-  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(S));
+  a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ __v: 2, S: S, boletas: usadas }));
   a.download = "respaldo-donaciones-tocopilla.json"; a.click();
   toast("Respaldo descargado ✓");
 }
 function importar(inp){
   const f = inp.files[0]; if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => { try { const s = JSON.parse(rd.result); if (s.items && s.movs) { S = s; save(); toast("Datos importados ✓"); } else toast("Archivo no válido"); } catch(e){ toast("Archivo no válido"); } };
+  rd.onload = async () => { try {
+    const j = JSON.parse(rd.result);
+    if (j.__v === 2 && j.S && j.S.items) {
+      S = j.S;
+      for (const id in (j.boletas||{})) { BOL[id] = j.boletas[id]; try { await bolGuardar(id, j.boletas[id]); } catch(e){} }
+      save(); toast("Datos importados ✓");
+    } else if (j.items && j.movs) { S = j; save(); await migrarBoletas(); toast("Datos importados ✓"); }
+    else toast("Archivo no válido");
+  } catch(e){ toast("Archivo no válido"); } };
   rd.readAsText(f); inp.value = "";
 }
+(async () => { BOL = await bolTodas(); await migrarBoletas(); render(); })();
 render();
 pintaClave();
 </script>
